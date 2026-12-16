@@ -6,6 +6,18 @@ type Env = {
   WORKER_ORIGIN: string
 }
 
+// One JWKS client per isolate. jose caches the keys and rate-limits refetches
+// inside the object createRemoteJWKSet() returns, so creating it per request
+// would fetch Auth0's keys on every call, even for a forged token.
+let jwks: { domain: string; keys: ReturnType<typeof createRemoteJWKSet> } | undefined
+
+function getJwks(domain: string): ReturnType<typeof createRemoteJWKSet> {
+  if (jwks?.domain !== domain) {
+    jwks = { domain, keys: createRemoteJWKSet(new URL(`https://${domain}/.well-known/jwks.json`)) }
+  }
+  return jwks.keys
+}
+
 function corsHeaders(origin: string): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
@@ -35,9 +47,7 @@ export default {
       }
 
       const token = authHeader.slice(7)
-      const JWKS = createRemoteJWKSet(
-        new URL(`https://${env.AUTH0_DOMAIN}/.well-known/jwks.json`)
-      )
+      const JWKS = getJwks(env.AUTH0_DOMAIN)
 
       try {
         await jwtVerify(token, JWKS, {

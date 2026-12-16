@@ -5,7 +5,8 @@
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
-    "strict": true
+    "strict": true,
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }

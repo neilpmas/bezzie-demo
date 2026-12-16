@@ -64,7 +64,7 @@ The frontend builds to `frontend/dist`, which the BFF Worker serves as static as
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 18+
+- [Node.js](https://nodejs.org) 22.12+ (wrangler and Vite need it)
 - [Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/) — bundled per package; use `npx wrangler`, or `npm install -g wrangler` for a global install
 - A free [Auth0](https://auth0.com) account
 - A free [Cloudflare](https://cloudflare.com) account (only needed to deploy — not for local dev)
@@ -304,7 +304,22 @@ UPSTREAM_URL    = "https://your-upstream-url"
 binding    = "SESSION_KV"
 id         = "your-kv-namespace-id"
 preview_id = "your-preview-namespace-id"
+
+# Rate Limiting bindings. namespace_id: any positive integer, unique within
+# your Cloudflare account. Without these the limiters fail open: logins are
+# then limited only per isolate, and /api/me not across isolates.
+[[ratelimits]]
+name         = "AUTH_RATE_LIMITER"   # /auth/login and /auth/callback
+namespace_id = "740001"
+simple       = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name         = "API_RATE_LIMITER"    # /api/me
+namespace_id = "740002"
+simple       = { limit = 30, period = 60 }
 ```
+
+If you deploy with the GitHub Actions workflow, this file's contents live in the `WORKER_WRANGLER_PRODUCTION_TOML` repository secret, so update the secret when you change it.
 
 ### 4. Update Auth0
 
