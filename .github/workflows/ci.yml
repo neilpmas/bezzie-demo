@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   frontend:
-    name: Type-check and build frontend
+    name: Build frontend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
