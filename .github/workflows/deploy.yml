@@ -12,7 +12,14 @@ permissions:
 jobs:
   deploy:
     name: Deploy to production
-    if: github.event.workflow_run.conclusion == 'success'
+    # workflow_run's `branches` filter matches the head branch name, which a
+    # fork's PR controls (a fork's own `main` matches). Deploy only a push to
+    # this repository, never code from a pull request: this job holds the
+    # Cloudflare token and production config.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,8 +30,17 @@ jobs:
         with:
           node-version: 22
 
+      # Install everything before any secret is in the environment or any
+      # production config is on disk, so a dependency's install script can't
+      # read them. npm ci installs exactly what the lockfiles say.
+      - name: Install dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix upstream
+          npm ci --prefix worker
+
       - name: Build frontend
-        run: npm install && npm run build
+        run: npm run build
         working-directory: frontend
 
       - name: Write upstream production config
@@ -33,7 +49,7 @@ jobs:
         run: echo "$CONFIG" > upstream/wrangler.production.toml
 
       - name: Deploy upstream worker
-        run: npm install && npx wrangler deploy --config wrangler.production.toml
+        run: npx wrangler deploy --config wrangler.production.toml
         working-directory: upstream
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -44,7 +60,7 @@ jobs:
         run: echo "$CONFIG" > worker/wrangler.production.toml
 
       - name: Deploy BFF worker
-        run: npm install && npx wrangler deploy --config wrangler.production.toml
+        run: npx wrangler deploy --config wrangler.production.toml
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
