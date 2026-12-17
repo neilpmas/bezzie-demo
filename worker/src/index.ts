@@ -20,11 +20,30 @@ type Env = {
 // persists across requests on a warm isolate, instead of every request
 // paying for a fresh OIDC discovery fetch — which matters now that
 // cspContributions() below calls it on every request too.
-let auth: Bezzie | undefined
+// What the app keeps about the signed-in user. Without mapClaims, bezzie
+// stores every ID token claim (iss, aud, nonce, iat, exp, ...) as the user,
+// and /api/user would hand them all to the browser. Keep only what the UI
+// shows: the session holds less, and the frontend sees nothing it shouldn't
+// rely on.
+type DemoUser = { sub: string; email?: string; name?: string }
 
-function getAuth(env: Env): Bezzie {
+function mapClaims(claims: unknown): DemoUser {
+  const c = (claims ?? {}) as Record<string, unknown>
+  // Throwing aborts the login with a 500, which is right for a token with
+  // no subject.
+  if (typeof c.sub !== 'string' || c.sub === '') throw new Error('ID token has no sub claim')
+  return {
+    sub: c.sub,
+    ...(typeof c.email === 'string' ? { email: c.email } : {}),
+    ...(typeof c.name === 'string' ? { name: c.name } : {}),
+  }
+}
+
+let auth: Bezzie<DemoUser> | undefined
+
+function getAuth(env: Env): Bezzie<DemoUser> {
   if (!auth) {
-    auth = createBezzie({
+    auth = createBezzie<DemoUser>({
       ...providers.auth0(env.AUTH0_DOMAIN),
       clientId: env.AUTH0_CLIENT_ID,
       clientSecret: env.AUTH0_CLIENT_SECRET,
@@ -32,6 +51,7 @@ function getAuth(env: Env): Bezzie {
       adapter: cloudflareKVAdapter(env.SESSION_KV),
       baseUrl: env.APP_BASE_URL,
       defaultReturnTo: '/dashboard',
+      mapClaims,
       // __Host- cookies need HTTPS; production always uses it, but local
       // dev runs on plain http://localhost. Without this, the CSRF/session
       // cookies get the __Host- prefix anyway and become unreliable
@@ -84,7 +104,7 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const auth = getAuth(env)
 
-    const app = new Hono<{ Bindings: Env; Variables: Variables }>()
+    const app = new Hono<{ Bindings: Env; Variables: Variables<DemoUser> }>()
 
     // App-wide CSP, merged with the origins bezzie's OIDC discovery says the
     // login flow needs (auth.routes() below merges its own frame-ancestors
