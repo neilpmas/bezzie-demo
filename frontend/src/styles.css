@@ -290,6 +290,12 @@ body {
   color: var(--color-error);
 }
 
+/* Above the landing page hero, after a failed sign-in */
+.auth-error {
+  margin-top: var(--space-8);
+  max-width: var(--width-content);
+}
+
 /* ── Details / DevTools hint ────────────────────────── */
 
 .devtools-hint {

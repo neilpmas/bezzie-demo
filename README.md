@@ -37,6 +37,7 @@ Everything runs on the Cloudflare free tier.
 | `cloudflareKVAdapter` | Server-side session storage in Workers KV |
 | `providers.auth0()` | Provider preset for endpoints, scopes, and PKCE |
 | `defaultReturnTo: '/dashboard'` | Post-login redirect, so login links don't need `?returnTo=` |
+| `redirectOnCallbackError: true` | A failed sign-in comes back to the app as `?auth_error=<code>`; the frontend shows a message and doesn't start another login |
 
 ---
 
@@ -221,6 +222,8 @@ Work through these in order:
 - [ ] **Nav on landing page** — go back to `/`; your name appears in the nav (`optionalMiddleware` working)
 - [ ] **`returnTo` override** — log out, then visit `http://localhost:8787/auth/login?returnTo=/` directly. After login you should land on `/`, not `/dashboard` — proving the query param overrides `defaultReturnTo`.
 - [ ] **Logout** — click Logout; session cleared, back to the landing page, nav empty
+- [ ] **Failed sign-in** — while logged out, visit `http://localhost:8787/auth/callback?error=access_denied`. You should see "You're not signed in" with a **Try again** button, not a plain error page or a redirect loop. Click **Try again** and log in as normal.
+- [ ] **No false alarm** — while logged in, visit the same URL. You should land on the dashboard with no error.
 
 ---
 
@@ -347,7 +350,8 @@ The script builds the frontend and deploys both Workers using the production con
 4. bezzie validates state, exchanges the code for tokens, stores them in KV, and sets a session cookie (`SameSite=Lax`, `HttpOnly`, `Secure`). The browser now holds only an opaque session ID — tokens stay in the Worker.
 5. The dashboard calls `GET /api/me`. `auth.middleware()` validates the session and exposes the access token as `c.var.accessToken`; the Worker calls the upstream API with `Authorization: Bearer <token>` and returns the result.
 6. `GET /api/user` uses `auth.optionalMiddleware()` — returns the user if logged in, `null` if not. The frontend uses this to render the nav on public pages.
-7. **Logout** → `POST /auth/logout` clears the KV session and the cookie, then redirects to Auth0's logout endpoint.
+7. If the sign-in fails at step 3 or 4, bezzie redirects to the page the login started from (or `/dashboard`) with `?auth_error=<code>`. The frontend shows a message instead of sending the user straight back to login, which would loop if it kept failing.
+8. **Logout** → `POST /auth/logout` clears the KV session and the cookie, then redirects to Auth0's logout endpoint.
 
 ---
 
