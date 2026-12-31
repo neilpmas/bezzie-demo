@@ -4,6 +4,14 @@ updates:
     directory: /worker
     schedule:
       interval: weekly
+    # wrangler depends on @cloudflare/workers-types. Merged as separate PRs,
+    # the two lockfile changes can leave package-lock.json out of sync, and
+    # npm ci then fails on main.
+    groups:
+      cloudflare:
+        patterns:
+          - wrangler
+          - "@cloudflare/workers-types"
 
   - package-ecosystem: npm
     directory: /frontend
@@ -14,3 +22,11 @@ updates:
     directory: /upstream
     schedule:
       interval: weekly
+    # wrangler depends on @cloudflare/workers-types. Merged as separate PRs,
+    # the two lockfile changes can leave package-lock.json out of sync, and
+    # npm ci then fails on main.
+    groups:
+      cloudflare:
+        patterns:
+          - wrangler
+          - "@cloudflare/workers-types"
