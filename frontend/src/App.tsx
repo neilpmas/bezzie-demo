@@ -11,6 +11,19 @@ type ApiUserResponse = {
   user: User | null
 }
 
+// What to say for each auth_error bezzie can send back after a failed sign-in
+// (its CallbackErrorCode type). Anything else, including a value someone put in
+// a link, gets the generic message: never show the value itself.
+const GENERIC_AUTH_ERROR = 'Something went wrong while signing you in.'
+const AUTH_ERRORS = new Map([
+  ['access_denied', 'The sign-in was cancelled, or access was denied.'],
+  ['expired_state', 'That sign-in expired or was already used.'],
+  ['provider_unavailable', 'We could not reach the sign-in provider.'],
+  ['temporarily_unavailable', 'The sign-in provider is temporarily unavailable.'],
+  ['server_error', 'The sign-in provider had a problem.'],
+  ['login_rejected', 'This account can’t be used to sign in here.'],
+])
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -18,6 +31,7 @@ export default function App() {
   const [upstreamError, setUpstreamError] = useState<string | null>(null)
   const [loginLoading, setLoginLoading] = useState(false)
   const path = window.location.pathname
+  const authError = new URLSearchParams(window.location.search).get('auth_error')
 
   useEffect(() => {
     fetch('/api/user')
@@ -34,7 +48,9 @@ export default function App() {
   useEffect(() => {
     if (path === '/dashboard' && !loading) {
       if (!user) {
-        window.location.href = '/auth/login'
+        // After a failed sign-in, show why (below) rather than start another
+        // one: if it kept failing, the browser would loop.
+        if (authError === null) window.location.href = '/auth/login'
         return
       }
 
@@ -46,13 +62,13 @@ export default function App() {
         .then((data) => setUpstreamData(data))
         .catch((err: Error) => setUpstreamError(err.message))
     }
-  }, [path, user, loading])
+  }, [path, user, loading, authError])
 
   if (loading) {
     return <div className="loading">Loading…</div>
   }
 
-  if (path === '/dashboard') {
+  if (path === '/dashboard' && (user || authError === null)) {
     if (!user) return null
 
     const displayName = user.name || user.email || user.sub
@@ -125,7 +141,8 @@ export default function App() {
     )
   }
 
-  // Landing page
+  // Landing page, also shown at /dashboard after a failed sign-in. A signed-in
+  // user sees no error: going back to an old callback URL sends one too.
   return (
     <>
       <nav className="nav">
@@ -150,6 +167,12 @@ export default function App() {
       </nav>
 
       <main className="page">
+        {authError !== null && !user && (
+          <div className="callout callout-error auth-error" role="alert">
+            <p className="callout-title">You’re not signed in</p>
+            <p>{AUTH_ERRORS.get(authError) ?? GENERIC_AUTH_ERROR}</p>
+          </div>
+        )}
         <div className="hero">
           <p className="hero-eyebrow">BFF OAuth for Cloudflare Workers</p>
           <h1 className="hero-title">
@@ -170,7 +193,7 @@ export default function App() {
                 onClick={() => setLoginLoading(true)}
                 aria-disabled={loginLoading}
               >
-                {loginLoading ? 'Redirecting…' : 'Login'}
+                {loginLoading ? 'Redirecting…' : authError !== null ? 'Try again' : 'Login'}
               </a>
             )}
             <a

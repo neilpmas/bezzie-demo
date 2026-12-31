@@ -51,6 +51,10 @@ function getAuth(env: Env): Bezzie<DemoUser> {
       adapter: cloudflareKVAdapter(env.SESSION_KV),
       baseUrl: env.APP_BASE_URL,
       defaultReturnTo: '/dashboard',
+      // A sign-in that fails (cancelled, expired, Auth0 down) comes back to the
+      // app as ?auth_error=<code> instead of ending on a plain error page.
+      // App.tsx shows the message, and doesn't start another login.
+      redirectOnCallbackError: true,
       mapClaims,
       // __Host- cookies need HTTPS; production always uses it, but local
       // dev runs on plain http://localhost. Without this, the CSRF/session
